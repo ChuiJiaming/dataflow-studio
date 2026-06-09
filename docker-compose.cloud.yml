@@ -1,0 +1,59 @@
+name: poverty-cloud
+
+services:
+  db:
+    image: ${POSTGRES_IMAGE:-postgres:16}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-poverty}
+      POSTGRES_USER: ${POSTGRES_USER:-poverty}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ChangeMe_Prod_Db}
+      TZ: Asia/Shanghai
+    volumes:
+      - poverty_cloud_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-poverty} -d ${POSTGRES_DB:-poverty}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  app:
+    image: ${APP_IMAGE:-poverty-app:latest}
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Shanghai
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-poverty}:${POSTGRES_PASSWORD:-ChangeMe_Prod_Db}@db:5432/${POSTGRES_DB:-poverty}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is required}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-}
+      INITIAL_ADMIN_NAME: ${INITIAL_ADMIN_NAME:-系统管理员}
+      INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-admin@example.com}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-ChangeMe_123456!}
+      INITIAL_ADMIN_ROLE: ${INITIAL_ADMIN_ROLE:-ADMIN}
+      RUN_APP_INIT: ${RUN_APP_INIT:-0}
+      FORCE_APP_INIT: ${FORCE_APP_INIT:-0}
+    expose:
+      - "3000"
+    volumes:
+      - poverty_cloud_bootstrap_state:/var/lib/poverty-bootstrap
+    command:
+      [
+        "sh",
+        "-lc",
+        "npx prisma migrate deploy && mkdir -p /var/lib/poverty-bootstrap && if [ \"$${RUN_APP_INIT:-0}\" = \"1\" ]; then if [ \"$${FORCE_APP_INIT:-0}\" = \"1\" ] || [ ! -f /var/lib/poverty-bootstrap/init.done ]; then npm run db:init:prod && touch /var/lib/poverty-bootstrap/init.done; else echo '[bootstrap] init already completed, skip'; fi; else echo '[bootstrap] RUN_APP_INIT=0, skip init'; fi && npm run start",
+      ]
+
+volumes:
+  poverty_cloud_pg_data:
+  poverty_cloud_bootstrap_state:

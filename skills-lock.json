@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "skills": {
+    "ai-elements": {
+      "source": "vercel/ai-elements",
+      "sourceType": "github",
+      "computedHash": "84f3a2a57fa71ae5061786280987575d673792d6dda9a63941efb2795b83543a"
+    },
+    "json-render": {
+      "source": "vercel-labs/vercel-plugin",
+      "sourceType": "github",
+      "computedHash": "373b358937b1ada8e3b9d1d5567a7d8c45c26b475fa5949720302d8f9572b74a"
+    }
+  }
+}

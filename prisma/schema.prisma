@@ -1,0 +1,648 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "binary"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String           @id
+  name          String
+  email         String
+  emailVerified Boolean          @default(false)
+  image         String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  casProfile    CasUserProfile?
+  userRoles     UserRole[]
+  collegeScopes UserCollegeScope[]
+  apiTokens     ApiAccessToken[]
+  chatSessions  ChatSession[]
+  chatPublishes ChatPublish[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId], map: "uk_account_provider_account")
+  @@index([userId])
+  @@map("account")
+}
+
+model SsoAuthConfig {
+  id                  BigInt   @id @default(autoincrement())
+  singletonKey        String   @default("default") @map("singleton_key") @db.VarChar(16)
+  ssoEnabled          Boolean  @default(false) @map("sso_enabled")
+  casBaseUrl          String?  @map("cas_base_url") @db.VarChar(512)
+  casValidateUrl      String?  @map("cas_validate_url") @db.VarChar(512)
+  casRedirectUri      String?  @map("cas_redirect_uri") @db.VarChar(512)
+  casCallbackPath     String?  @default("/cas/callback") @map("cas_callback_path") @db.VarChar(255)
+  casLogoutUrl        String?  @map("cas_logout_url") @db.VarChar(512)
+  casLogoutServiceUrl String?  @map("cas_logout_service_url") @db.VarChar(512)
+  profilePath         String?  @map("profile_path") @db.VarChar(255)
+  stableIdPaths       Json?    @map("stable_id_paths")
+  namePaths           Json?    @map("name_paths")
+  emailPaths          Json?    @map("email_paths")
+  imagePaths          Json?    @map("image_paths")
+  fallbackEmailDomain String?  @default("sso.local") @map("fallback_email_domain") @db.VarChar(128)
+  departmentCodePath  String?  @map("department_code_path") @db.VarChar(255)
+  departmentNamePath  String?  @map("department_name_path") @db.VarChar(255)
+  identityTypePath    String?  @map("identity_type_path") @db.VarChar(255)
+  identityNamePath    String?  @map("identity_name_path") @db.VarChar(255)
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@unique([singletonKey], map: "uk_sso_auth_config_singleton")
+  @@map("sso_auth_configs")
+}
+
+model CasUserProfile {
+  id             BigInt   @id @default(autoincrement())
+  userId         String   @unique @map("user_id")
+  stableId       String   @unique @map("stable_id") @db.VarChar(128)
+  departmentCode String?  @map("department_code") @db.VarChar(128)
+  departmentName String?  @map("department_name") @db.VarChar(255)
+  identityType   String?  @map("identity_type") @db.VarChar(128)
+  identityName   String?  @map("identity_name") @db.VarChar(128)
+  rawAttributes  Json?    @map("raw_attributes")
+  lastLoginAt    DateTime? @map("last_login_at")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("cas_user_profiles")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+enum TxnStatus {
+  SUCCESS
+  FAILED
+  REVERSED
+  CANCELED
+}
+
+enum RuleStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum TaskRunMode {
+  MANUAL
+  SCHEDULED
+}
+
+enum StudentScopeType {
+  ALL
+  GRADE
+}
+
+enum TaskStatus {
+  ENABLED
+  DISABLED
+}
+
+enum TaskRunStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+}
+
+enum SummaryDimensionType {
+  COLLEGE
+  MAJOR
+  GRADE
+}
+
+enum ExportType {
+  CANDIDATE_LIST
+  SUMMARY
+}
+
+enum ExportStatus {
+  PENDING
+  PROCESSING
+  SUCCESS
+  FAILED
+}
+
+enum AuditAction {
+  LOGIN
+  QUERY
+  CREATE
+  UPDATE
+  DELETE
+  EXPORT
+  TASK_RUN
+}
+
+enum RoleCode {
+  ADMIN
+  FUNDING_STAFF
+  SCHOOL_ADMIN
+  COLLEGE_ADMIN
+  COUNSELOR
+  AUDITOR
+}
+
+enum RunAiReportStatus {
+  QUEUED
+  PROCESSING
+  SUCCESS
+  PARTIAL
+  FAILED
+  SKIPPED
+  CANCELED
+}
+
+enum LlmUsageCallType {
+  STUDENT_SUMMARY
+  RUN_REPORT
+  CHAT_ASSISTANT
+}
+
+enum LlmUsageTriggerSource {
+  AUTO_BATCH
+  MANUAL
+}
+
+enum ChatMessageRole {
+  USER
+  ASSISTANT
+}
+
+enum ChatPublishStatus {
+  DISABLED
+  ACTIVE
+}
+
+model Student {
+  studentNo        String                  @map("student_no") @db.VarChar(32)
+  name             String                  @db.VarChar(64)
+  collegeCode      String                  @map("college_code") @db.VarChar(32)
+  collegeName      String                  @map("college_name") @db.VarChar(128)
+  majorName        String                  @map("major_name") @db.VarChar(128)
+  grade            String                  @db.VarChar(16)
+  className        String                  @map("class_name") @db.VarChar(64)
+  status           String                  @db.VarChar(10)
+  mz               String?                 @db.VarChar(255)
+  jg               String?                 @db.VarChar(255)
+  createdAt        DateTime                @default(now()) @map("created_at")
+  updatedAt        DateTime                @default(now()) @updatedAt @map("updated_at")
+  statTaskResults  StatTaskResult[]
+  runSummaries     StatRunStudentSummary[]
+  llmUsageLogs     LlmUsageLog[]
+
+  @@id([studentNo], map: "pk_students")
+  @@index([collegeCode, grade], map: "idx_students_college_grade")
+  @@map("students")
+}
+
+model CounselorClass {
+  id            String   @id @db.VarChar(200)
+  counselorNo   String   @map("counselor_no") @db.VarChar(32)
+  counselorName String   @map("counselor_name") @db.VarChar(64)
+  grade         String   @db.VarChar(16)
+  className     String   @map("class_name") @db.VarChar(64)
+  isActive      String?  @default("true") @map("is_active") @db.VarChar(2)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("counselor_classes")
+}
+
+model CardTransaction {
+  id           String    @id @db.VarChar(200)
+  sourceTxnId  String    @map("source_txn_id") @db.VarChar(200)
+  studentNo    String    @map("student_no") @db.VarChar(32)
+  txnTime      DateTime  @map("txn_time")
+  amount       Decimal   @db.Decimal(12, 2)
+  terminalName String?   @map("terminal_name") @db.VarChar(128)
+  txnType      String    @map("txn_type") @db.VarChar(32)
+  txnStatus    TxnStatus @default(SUCCESS) @map("txn_status")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@index([studentNo, txnTime], map: "idx_card_txn_student_time")
+  @@index([txnTime], map: "idx_card_txn_time")
+  @@map("card_transactions")
+}
+
+model StatRule {
+  id         BigInt              @id @default(autoincrement())
+  name       String              @unique
+  status     RuleStatus          @default(ACTIVE)
+  isDefault  Boolean             @default(false) @map("is_default")
+  createdBy  String              @map("created_by") @db.VarChar(64)
+  createdAt  DateTime            @default(now()) @map("created_at")
+  updatedAt  DateTime            @updatedAt @map("updated_at")
+  conditions StatRuleCondition[]
+  tasks      StatTask[]
+
+  @@index([isDefault], map: "idx_stat_rules_default")
+  @@map("stat_rules")
+}
+
+model StatRuleCondition {
+  id             BigInt   @id @default(autoincrement())
+  ruleId         BigInt   @map("rule_id")
+  metricKey      String   @map("metric_key") @db.VarChar(64)
+  operator       String   @db.VarChar(8)
+  thresholdValue Decimal  @map("threshold_value") @db.Decimal(12, 2)
+  logicGroup     String   @default("AND") @map("logic_group") @db.VarChar(8)
+  rule           StatRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@unique([ruleId, metricKey], map: "uk_rule_metric")
+  @@map("stat_rule_conditions")
+}
+
+model StatTask {
+  id                BigInt           @id @default(autoincrement())
+  taskName          String           @map("task_name") @db.VarChar(128)
+  ruleId            BigInt           @map("rule_id")
+  startDate         DateTime         @map("start_date") @db.Date
+  endDate           DateTime         @map("end_date") @db.Date
+  studentScopeType  StudentScopeType @default(ALL) @map("student_scope_type")
+  studentScopeGrade String?          @map("student_scope_grade") @db.VarChar(16)
+  runMode           TaskRunMode      @map("run_mode")
+  scheduleCron      String?          @map("schedule_cron") @db.VarChar(128)
+  status            TaskStatus       @default(ENABLED)
+  createdBy         String           @map("created_by") @db.VarChar(64)
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+  rule              StatRule         @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+  runs              StatTaskRun[]
+
+  @@index([ruleId], map: "idx_stat_tasks_rule")
+  @@map("stat_tasks")
+}
+
+model StatTaskRun {
+  id               BigInt                  @id @default(autoincrement())
+  taskId           BigInt                  @map("task_id")
+  runNo            String                  @map("run_no") @db.VarChar(32)
+  dataWatermark    DateTime                @map("data_watermark")
+  startedAt        DateTime?               @map("started_at")
+  finishedAt       DateTime?               @map("finished_at")
+  status           TaskRunStatus           @default(PENDING)
+  errorMessage     String?                 @map("error_message") @db.Text
+  triggeredBy      String?                 @map("triggered_by") @db.VarChar(64)
+  task             StatTask                @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  results          StatTaskResult[]
+  summaries        StatTaskSummary[]
+  exportJobs       ExportJob[]
+  studentSummaries StatRunStudentSummary[]
+  aiReport         StatRunAiReport?
+  llmUsageLogs     LlmUsageLog[]
+
+  @@unique([taskId, runNo], map: "uk_task_run_no")
+  @@map("stat_task_runs")
+}
+
+model StatTaskResult {
+  id                 BigInt      @id @default(autoincrement())
+  runId              BigInt      @map("run_id")
+  studentNo          String      @map("student_no") @db.VarChar(32)
+  totalTxnCount      Int         @map("total_txn_count")
+  totalAmount        Decimal     @map("total_amount") @db.Decimal(12, 2)
+  consumeDays        Int         @map("consume_days")
+  avgMonthlyTxnCount Decimal     @map("avg_monthly_txn_count") @db.Decimal(12, 2)
+  avgDailyAmount     Decimal     @map("avg_daily_amount") @db.Decimal(12, 2)
+  isCandidate        Boolean     @default(false) @map("is_candidate")
+  conditionChecks    Json?       @map("condition_checks")
+  selectionReason    Json?       @map("selection_reason")
+  analysisSignals    Json?       @map("analysis_signals")
+  createdAt          DateTime    @default(now()) @map("created_at")
+  run                StatTaskRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  student            Student     @relation(fields: [studentNo], references: [studentNo], onDelete: Restrict)
+
+  @@unique([runId, studentNo], map: "uk_run_student")
+  @@index([runId, isCandidate], map: "idx_results_run_candidate")
+  @@map("stat_task_results")
+}
+
+model StatTaskSummary {
+  id             BigInt               @id @default(autoincrement())
+  runId          BigInt               @map("run_id")
+  dimensionType  SummaryDimensionType @map("dimension_type")
+  dimensionValue String               @map("dimension_value") @db.VarChar(128)
+  candidateCount Int                  @map("candidate_count")
+  studentCount   Int                  @map("student_count")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  run            StatTaskRun          @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, dimensionType, dimensionValue], map: "uk_summary_dimension")
+  @@map("stat_task_summaries")
+}
+
+model ExportJob {
+  id          BigInt       @id @default(autoincrement())
+  runId       BigInt       @map("run_id")
+  exportType  ExportType   @map("export_type")
+  status      ExportStatus @default(PENDING)
+  filePath    String?      @map("file_path") @db.VarChar(255)
+  requestedBy String       @map("requested_by") @db.VarChar(64)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  finishedAt  DateTime?    @map("finished_at")
+  run         StatTaskRun  @relation(fields: [runId], references: [id], onDelete: Restrict)
+
+  @@index([runId], map: "idx_export_jobs_run")
+  @@map("export_jobs")
+}
+
+model AuditLog {
+  id             BigInt      @id @default(autoincrement())
+  userId         String?     @map("user_id") @db.VarChar(64)
+  action         AuditAction
+  resourceType   String?     @map("resource_type") @db.VarChar(64)
+  resourceId     String?     @map("resource_id") @db.VarChar(128)
+  requestPayload Json?       @map("request_payload")
+  ip             String?     @db.VarChar(64)
+  userAgent      String?     @map("user_agent") @db.VarChar(255)
+  createdAt      DateTime    @default(now()) @map("created_at")
+
+  @@index([userId, createdAt], map: "idx_audit_user_time")
+  @@index([action, createdAt], map: "idx_audit_action_time")
+  @@map("audit_logs")
+}
+
+model ApiAccessToken {
+  id                BigInt    @id @default(autoincrement())
+  userId            String    @map("user_id") @db.VarChar(64)
+  createdBy         String    @map("created_by") @db.VarChar(64)
+  label             String    @db.VarChar(64)
+  tokenPrefix       String    @map("token_prefix") @db.VarChar(32)
+  tokenValue        String?   @map("token_value") @db.VarChar(255)
+  tokenHash         String    @map("token_hash") @db.VarChar(128)
+  scopes            Json
+  lastUsedAt        DateTime? @map("last_used_at")
+  lastUsedIp        String?   @map("last_used_ip") @db.VarChar(64)
+  lastUsedUserAgent String?   @map("last_used_user_agent") @db.VarChar(255)
+  revokedAt         DateTime? @map("revoked_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tokenHash], map: "uk_api_access_tokens_hash")
+  @@index([userId, createdAt], map: "idx_api_access_tokens_user_time")
+  @@index([revokedAt], map: "idx_api_access_tokens_revoked_at")
+  @@map("api_access_tokens")
+}
+
+model Role {
+  id        BigInt     @id @default(autoincrement())
+  code      RoleCode   @unique
+  name      String     @db.VarChar(64)
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+  userRoles UserRole[]
+
+  @@map("roles")
+}
+
+model UserRole {
+  id        BigInt   @id @default(autoincrement())
+  userId    String   @map("user_id")
+  roleId    BigInt   @map("role_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId], map: "uk_user_role")
+  @@index([roleId], map: "idx_user_roles_role")
+  @@map("user_roles")
+}
+
+model UserCollegeScope {
+  id          BigInt   @id @default(autoincrement())
+  userId      String   @map("user_id")
+  collegeCode String   @map("college_code") @db.VarChar(32)
+  createdAt   DateTime @default(now()) @map("created_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, collegeCode], map: "uk_user_college_scope")
+  @@index([userId], map: "idx_user_college_scopes_user")
+  @@index([collegeCode], map: "idx_user_college_scopes_college")
+  @@map("user_college_scopes")
+}
+
+model LlmModelConfig {
+  id                   BigInt   @id @default(autoincrement())
+  singletonKey         String   @default("default") @map("singleton_key") @db.VarChar(16)
+  apiBaseUrl           String?  @map("api_base_url") @db.VarChar(512)
+  apiKeyEncrypted      String?  @map("api_key_encrypted") @db.Text
+  selectedModelId      String?  @map("selected_model_id") @db.VarChar(128)
+  studentSummaryPrompt String?  @map("student_summary_prompt") @db.Text
+  reportModelId        String?  @map("report_model_id") @db.VarChar(128)
+  runReportPrompt      String?  @map("run_report_prompt") @db.Text
+  chatModelId          String?  @map("chat_model_id") @db.VarChar(128)
+  chatPrompt           String?  @map("chat_prompt") @db.Text
+  chatEnabled          Boolean  @default(true) @map("chat_enabled")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@unique([singletonKey], map: "uk_llm_model_config_singleton")
+  @@map("llm_model_configs")
+}
+
+model ChatSession {
+  id         BigInt        @id @default(autoincrement())
+  userId     String        @map("user_id")
+  archivedAt DateTime?     @map("archived_at")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  updatedAt  DateTime      @updatedAt @map("updated_at")
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages   ChatMessage[]
+
+  @@index([userId, archivedAt, updatedAt], map: "idx_chat_sessions_user_active_time")
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id          BigInt          @id @default(autoincrement())
+  sessionId   BigInt          @map("session_id")
+  uiMessageId String?         @map("ui_message_id") @db.VarChar(80)
+  role        ChatMessageRole
+  content     String?         @db.Text
+  parts       Json?           @map("parts")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+  session     ChatSession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, uiMessageId], map: "uk_chat_messages_session_ui_message")
+  @@index([sessionId, createdAt], map: "idx_chat_messages_session_time")
+  @@map("chat_messages")
+}
+
+model ChatPublish {
+  id             BigInt                @id @default(autoincrement())
+  slug           String                @unique @db.VarChar(64)
+  name           String                @db.VarChar(128)
+  status         ChatPublishStatus     @default(DISABLED)
+  scopes         Json
+  secretHash     String                @map("secret_hash") @db.VarChar(128)
+  configSnapshot Json?                 @map("config_snapshot")
+  createdBy      String                @map("created_by")
+  createdAt      DateTime              @default(now()) @map("created_at")
+  updatedAt      DateTime              @updatedAt @map("updated_at")
+  creator        User                  @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  sessions       ChatExternalSession[]
+
+  @@index([status, createdAt], map: "idx_chat_publishes_status_time")
+  @@map("chat_publishes")
+}
+
+model ChatExternalSession {
+  id             BigInt                @id @default(autoincrement())
+  publishId      BigInt                @map("publish_id")
+  externalUserId String?               @map("external_user_id") @db.VarChar(128)
+  createdAt      DateTime              @default(now()) @map("created_at")
+  updatedAt      DateTime              @updatedAt @map("updated_at")
+  publish        ChatPublish           @relation(fields: [publishId], references: [id], onDelete: Cascade)
+  messages       ChatExternalMessage[]
+
+  @@index([publishId, createdAt], map: "idx_chat_external_sessions_publish_time")
+  @@map("chat_external_sessions")
+}
+
+model ChatExternalMessage {
+  id        BigInt              @id @default(autoincrement())
+  sessionId BigInt              @map("session_id")
+  role      ChatMessageRole
+  content   String?             @db.Text
+  parts     Json?               @map("parts")
+  createdAt DateTime            @default(now()) @map("created_at")
+  updatedAt DateTime            @updatedAt @map("updated_at")
+  session   ChatExternalSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt], map: "idx_chat_external_messages_session_time")
+  @@map("chat_external_messages")
+}
+
+model StatRunStudentSummary {
+  id             BigInt      @id @default(autoincrement())
+  runId          BigInt      @map("run_id")
+  studentNo      String      @map("student_no") @db.VarChar(32)
+  modelId        String      @map("model_id") @db.VarChar(128)
+  promptHash     String      @map("prompt_hash") @db.VarChar(64)
+  contextHash    String      @map("context_hash") @db.VarChar(64)
+  summaryText    String      @map("summary_text") @db.Text
+  contextPayload Json?       @map("context_payload")
+  generatedAt    DateTime    @default(now()) @map("generated_at")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+  run            StatTaskRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  student        Student     @relation(fields: [studentNo], references: [studentNo], onDelete: Restrict)
+
+  @@unique([runId, studentNo], map: "uk_run_student_summary")
+  @@index([runId, generatedAt], map: "idx_run_student_summary_run_time")
+  @@map("stat_run_student_summaries")
+}
+
+model StatRunAiReport {
+  id                     BigInt            @id @default(autoincrement())
+  runId                  BigInt            @map("run_id")
+  status                 RunAiReportStatus @default(QUEUED)
+  totalCandidates        Int               @default(0) @map("total_candidates")
+  processedCount         Int               @default(0) @map("processed_count")
+  successCount           Int               @default(0) @map("success_count")
+  failureCount           Int               @default(0) @map("failure_count")
+  failedStudentNos       Json?             @map("failed_student_nos")
+  reportModelId          String?           @map("report_model_id") @db.VarChar(128)
+  reportPromptHash       String?           @map("report_prompt_hash") @db.VarChar(64)
+  reportContextHash      String?           @map("report_context_hash") @db.VarChar(64)
+  reportText             String?           @map("report_text") @db.Text
+  studentInputTokens     Int               @default(0) @map("student_input_tokens")
+  studentOutputTokens    Int               @default(0) @map("student_output_tokens")
+  reportInputTokens      Int               @default(0) @map("report_input_tokens")
+  reportOutputTokens     Int               @default(0) @map("report_output_tokens")
+  totalTokens            Int               @default(0) @map("total_tokens")
+  requestedBy            String?           @map("requested_by") @db.VarChar(64)
+  startedAt              DateTime?         @map("started_at")
+  finishedAt             DateTime?         @map("finished_at")
+  studentPhaseStartedAt  DateTime?         @map("student_phase_started_at")
+  studentPhaseFinishedAt DateTime?         @map("student_phase_finished_at")
+  reportPhaseStartedAt   DateTime?         @map("report_phase_started_at")
+  reportPhaseFinishedAt  DateTime?         @map("report_phase_finished_at")
+  errorMessage           String?           @map("error_message") @db.Text
+  createdAt              DateTime          @default(now()) @map("created_at")
+  updatedAt              DateTime          @updatedAt @map("updated_at")
+  run                    StatTaskRun       @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId], map: "uk_run_ai_report_run")
+  @@index([status, updatedAt], map: "idx_run_ai_report_status_time")
+  @@map("stat_run_ai_reports")
+}
+
+model LlmUsageLog {
+  id             BigInt                @id @default(autoincrement())
+  runId          BigInt?               @map("run_id")
+  studentNo      String?               @map("student_no") @db.VarChar(32)
+  callType       LlmUsageCallType      @map("call_type")
+  triggerSource  LlmUsageTriggerSource @map("trigger_source")
+  modelId        String                @map("model_id") @db.VarChar(128)
+  inputTokens    Int                   @default(0) @map("input_tokens")
+  outputTokens   Int                   @default(0) @map("output_tokens")
+  totalTokens    Int                   @default(0) @map("total_tokens")
+  usageAvailable Boolean               @default(true) @map("usage_available")
+  createdAt      DateTime              @default(now()) @map("created_at")
+  run            StatTaskRun?          @relation(fields: [runId], references: [id], onDelete: SetNull)
+  student        Student?              @relation(fields: [studentNo], references: [studentNo], onDelete: SetNull)
+
+  @@index([runId, createdAt], map: "idx_llm_usage_run_time")
+  @@index([modelId, createdAt], map: "idx_llm_usage_model_time")
+  @@index([callType, createdAt], map: "idx_llm_usage_type_time")
+  @@map("llm_usage_logs")
+}
